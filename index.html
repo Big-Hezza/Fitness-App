@@ -51,7 +51,7 @@ html.lock,html.lock body{overflow:hidden}
 #sheet .backdrop{position:absolute;inset:0;background:rgba(0,0,0,.55);opacity:0;transition:opacity .4s}
 #sheet.open .backdrop{opacity:1}
 .panel{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;height:calc(100% - 40px - env(safe-area-inset-top));box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:10px 18px calc(36px + env(safe-area-inset-bottom));background:rgba(28,29,38,.9);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);border:1px solid rgba(255,255,255,.12);border-bottom:0;border-radius:28px 28px 0 0;transform:translateY(100%);transition:transform .45s cubic-bezier(.2,.9,.3,1)}
-#sheet.open .panel{transform:none}.panel.drag{transition:none}
+#sheet.open .panel{transform:none}.panel.drag{transition:none}#sheet.closing .panel{transition:transform .32s cubic-bezier(.3,.7,.4,1)}#sheet.closing .backdrop{transition:opacity .32s}.panel{will-change:transform}
 .grab{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.3);margin:0 auto 6px}
 .sh-top{display:flex;align-items:center;justify-content:space-between}.sh-top h2{margin:0}
 .x{width:44px;padding:0;border-radius:50%;font-size:16px}
@@ -176,7 +176,9 @@ ${row("update","Check for updates")}</div>
 function renderSheet(){const b=$("sheet-body"),openK=[...b.querySelectorAll("details[open]")].map(x=>x.dataset.k);b.innerHTML=sheet();openK.forEach(k=>{const x=b.querySelector(`details[data-k="${k}"]`);if(x)x.open=true})}
 let lastFocus=null;
 function openSheet(){lastFocus=document.activeElement;resetArm=0;renderSheet();const s=$("sheet");s.hidden=false;document.documentElement.classList.add("lock");$("sheet-panel").scrollTop=0;requestAnimationFrame(()=>requestAnimationFrame(()=>s.classList.add("open")));setTimeout(()=>{const x=s.querySelector(".x");if(x)x.focus({preventScroll:true})},60)}
-function closeSheet(){const s=$("sheet");if(s.hidden)return;s.classList.remove("open");document.documentElement.classList.remove("lock");setTimeout(()=>{s.hidden=true;$("sheet-panel").style.transform=""},420);render();if(lastFocus&&document.contains(lastFocus))lastFocus.focus({preventScroll:true});else{const m=document.querySelector(".me");if(m)m.focus({preventScroll:true})}}
+function closeSheet(){const s=$("sheet"),p=$("sheet-panel");if(s.hidden||s.classList.contains("closing"))return;s.classList.add("closing");
+p.classList.remove("drag");p.style.transform="";s.querySelector(".backdrop").style.opacity="";s.classList.remove("open");document.documentElement.classList.remove("lock");
+setTimeout(()=>{s.hidden=true;s.classList.remove("closing");render();const m=lastFocus&&document.contains(lastFocus)?lastFocus:document.querySelector(".me");if(m)m.focus({preventScroll:true})},380)}
 let toastT;function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),2600)}
 async function backup(){const name=`rally-backup-${new Date().toISOString().slice(0,10)}.json`,blob=new Blob([JSON.stringify({app:"RALLY",version:1,savedAt:Date.now(),lifts,profile,prefs},null,1)],{type:"application/json"});
 try{let f=null;try{f=new File([blob],name,{type:"application/json"})}catch(e){}
@@ -212,10 +214,15 @@ if(t.dataset.name)return setLift(t.dataset.name,t.value);
 if(t.id==="remind"){prefs.remind=t.checked;save();return}
 if(t.id==="file"&&t.files[0]){restore(t.files[0]);t.value=""}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
-(()=>{const p=$("sheet-panel");let y0=null,dy=0;
-p.addEventListener("touchstart",e=>{y0=p.scrollTop<=0?e.touches[0].clientY:null;dy=0},{passive:true});
-p.addEventListener("touchmove",e=>{if(y0===null)return;dy=e.touches[0].clientY-y0;if(dy>0){e.preventDefault();p.classList.add("drag");p.style.transform=`translateY(${dy}px)`}else{y0=null;p.classList.remove("drag");p.style.transform=""}},{passive:false});
-p.addEventListener("touchend",()=>{if(y0===null)return;p.classList.remove("drag");if(dy>110)closeSheet();else p.style.transform="";y0=null})})();
+(()=>{const p=$("sheet-panel"),bd=document.querySelector("#sheet .backdrop");let y0=null,dy=0,lastY=0,lastT=0,v=0,raf=0;
+const paint=()=>{raf=0;p.style.transform=`translateY(${dy}px)`;bd.style.opacity=String(Math.max(0,1-dy/(p.offsetHeight||600)))};
+p.addEventListener("touchstart",e=>{if($("sheet").classList.contains("closing"))return;y0=p.scrollTop<=0?e.touches[0].clientY:null;dy=0;v=0;lastY=y0;lastT=performance.now()},{passive:true});
+p.addEventListener("touchmove",e=>{if(y0===null)return;const y=e.touches[0].clientY;dy=y-y0;
+if(dy>0){e.preventDefault();const t=performance.now();if(t>lastT)v=.6*v+.4*(y-lastY)/(t-lastT);lastY=y;lastT=t;p.classList.add("drag");if(!raf)raf=requestAnimationFrame(paint)}
+else if(!p.classList.contains("drag"))y0=null},{passive:false});
+const end=()=>{if(y0===null)return;y0=null;if(raf){cancelAnimationFrame(raf);raf=0}if(!p.classList.contains("drag"))return;
+if(dy>110||(v>.45&&dy>30&&performance.now()-lastT<100))closeSheet();else{p.classList.remove("drag");p.style.transform="";bd.style.opacity=""}};
+p.addEventListener("touchend",end);p.addEventListener("touchcancel",end)})();
 render();
 </script>
 </body>

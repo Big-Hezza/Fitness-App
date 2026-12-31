@@ -28,7 +28,17 @@ input[type=text]{width:74px;background:transparent;border:0;padding:0;color:#5ec
 .card{display:block;font-weight:400;width:100%;padding:10px;text-align:left;margin:0}
 .pic{width:100%;aspect-ratio:4/3;object-fit:contain;background:#fdfcf8;border-radius:16px;display:block}
 nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:min(444px,calc(100% - 28px));display:flex;gap:6px;padding:8px;margin:0}
-nav button{flex:1;background:transparent}nav button.on{background:rgba(255,255,255,.15);color:#5ec8ff}
+nav button{flex:1;background:transparent;position:relative;z-index:1;transition:color .3s,transform .15s}nav button.on{color:#5ec8ff}
+.pill{position:absolute;top:8px;bottom:8px;left:0;border-radius:14px;background:rgba(255,255,255,.15);box-shadow:0 0 18px rgba(94,200,255,.25),inset 0 1px 0 rgba(255,255,255,.18)}
+nav.ready .pill{transition:transform .5s cubic-bezier(.3,1.35,.5,1),width .5s cubic-bezier(.3,1.35,.5,1)}
+button{transition:transform .15s,box-shadow .3s,background .3s}button:active{transform:scale(.95)}
+.chips .blue{box-shadow:0 0 0 1px rgba(94,200,255,.7),0 0 20px rgba(94,200,255,.5)}.chips .pink{box-shadow:0 0 0 1px rgba(255,92,147,.7),0 0 20px rgba(255,92,147,.45)}
+.pop{animation:pop .45s cubic-bezier(.3,1.5,.5,1)}@keyframes pop{0%{transform:scale(.9)}100%{transform:scale(1)}}
+#app.in-l{animation:inl .35s cubic-bezier(.2,.8,.3,1)}#app.in-r{animation:inr .35s cubic-bezier(.2,.8,.3,1)}
+@keyframes inl{from{opacity:0;transform:translateX(28px)}}@keyframes inr{from{opacity:0;transform:translateX(-28px)}}
+.stagger>.glass{animation:rise .4s cubic-bezier(.2,.8,.3,1) backwards}@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+.stagger>.glass:nth-of-type(2){animation-delay:35ms}.stagger>.glass:nth-of-type(3){animation-delay:70ms}.stagger>.glass:nth-of-type(4){animation-delay:105ms}.stagger>.glass:nth-of-type(5){animation-delay:140ms}.stagger>.glass:nth-of-type(6){animation-delay:175ms}.stagger>.glass:nth-of-type(7){animation-delay:210ms}.stagger>.glass:nth-of-type(8){animation-delay:245ms}.stagger>.glass:nth-of-type(9){animation-delay:280ms}.stagger>.glass:nth-of-type(10){animation-delay:315ms}
+@media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 li{margin-bottom:8px;line-height:1.5}
 .card.row{display:flex;margin-bottom:10px}.card.row .pic{flex:none}.chips{flex-wrap:nowrap;gap:6px}.chips button{flex:1;padding:0 6px;white-space:nowrap;font-size:14px}
 #splash{position:fixed;inset:0;z-index:9;background:#000;display:flex;align-items:center;justify-content:center;animation:out .4s 1.2s forwards}#splash img{width:min(80%,420px)}@keyframes out{to{opacity:0;visibility:hidden}}
@@ -63,23 +73,30 @@ return `<div class="muted">${d.toLocaleDateString("en-GB",{weekday:"long",day:"n
 <div class="glass"><div class="muted">Next workout</div><div style="font-size:24px;font-weight:700;margin:4px 0">${a.name}</div><div class="muted">${a.when}</div></div></div>
 <h2>Try a recipe</h2>${RECIPES.slice(0,2).map(r=>`<button class="glass card row" data-recipe="${r.id}"><img class="pic" style="width:72px" src="${r.img}" alt=""><span class="grow"><b>${r.name}</b><br><span class="muted">${r.meta}</span></span></button>`).join("")}
 <h2>Your data</h2><div class="glass"><div class="muted" style="margin-bottom:10px">Weights are saved in this browser only. Download a backup now and then.</div><div class="row"><button id="backup">Download backup</button><button id="restore">Restore</button><input type="file" id="file" accept=".json" hidden></div></div>`}
-function workouts(){day=day||next().name;return `<h1>Workouts</h1><div class="chips">${Object.keys(PLAN).map(k=>`<button class="${k===day?"blue":""}" data-day="${k}">${k}</button>`).join("")}</div>
+function workouts(){day=day||next().name;return `<h1>Workouts</h1><div class="${pop?"stagger":""}"><div class="chips">${Object.keys(PLAN).map(k=>`<button class="${k===day?"blue"+(pop?" pop":""):""}" data-day="${k}">${k}</button>`).join("")}</div>
 ${PLAN[day].map(([name,sets])=>`<div class="glass row"><div class="grow"><b>${name}</b><div class="muted">${sets}</div></div><button aria-label="Lower ${name}" data-bump="-2.5" data-name="${name}">−</button><label style="text-align:center"><input type="text" inputmode="decimal" aria-label="${name} weight in kg" data-name="${name}" value="${lifts[name]?lifts[name].kg:""}" placeholder="–"><div class="muted">kg</div></label><button aria-label="Raise ${name}" data-bump="2.5" data-name="${name}">+</button></div>`).join("")}
-<div class="muted">Stop 1–2 reps short of failure. Rest 2–3 min on big lifts, 60–90 sec on small ones. Add weight once you hit the top of the rep range.</div>`}
+</div><div class="muted">Stop 1–2 reps short of failure. Rest 2–3 min on big lifts, 60–90 sec on small ones. Add weight once you hit the top of the rep range.</div>`}
 function recipes(){const r=RECIPES.find(x=>x.id===open);
 if(r)return `<button data-back>Back</button><img class="pic" style="margin-top:12px" src="${r.img}" alt=""><h2>${r.name}</h2><div class="muted">${r.serves} · ${r.meta}</div><div class="glass" style="margin-top:12px"><b>Ingredients</b><ul>${r.ing.map(i=>`<li>${i}</li>`).join("")}</ul></div><div class="glass"><b>Method</b><ol>${r.steps.map(i=>`<li>${i}</li>`).join("")}</ol><div class="muted">${r.src?"From "+r.src:""}</div></div>`;
 const soon=[{name:"Smoothie recipe",type:"Smoothies",c:"#5ec8ff"},{name:"Shake recipe",type:"Shakes",c:"#ff5c93"}];
-return `<h1>Recipes</h1><div class="chips">${["All","Meals","Smoothies","Shakes"].map(f=>`<button class="${f===filter?"pink":""}" data-filter="${f}">${f}</button>`).join("")}</div><div class="grid">
+return `<h1>Recipes</h1><div class="chips">${["All","Meals","Smoothies","Shakes"].map(f=>`<button class="${f===filter?"pink"+(pop?" pop":""):""}" data-filter="${f}">${f}</button>`).join("")}</div><div class="grid">
 ${(filter==="All"||filter==="Meals")?RECIPES.map(r=>`<button class="glass card" data-recipe="${r.id}"><img class="pic" src="${r.img}" alt=""><b style="display:block;margin-top:8px">${r.name}</b><span class="muted">${r.meta}</span></button>`).join(""):""}
 ${soon.filter(s=>filter==="All"||filter===s.type).map(s=>`<div class="glass card"><div class="pic" style="background:${s.c}"></div><b style="display:block;margin-top:8px">${s.name}</b><span class="muted">Coming soon</span></div>`).join("")}</div>`}
-function render(){$("app").innerHTML=(warn?`<div class="glass">${warn}</div>`:"")+{today,workouts,recipes}[tab]();
-$("nav").innerHTML=[["today","Today"],["workouts","Workouts"],["recipes","Recipes"]].map(([k,l])=>`<button class="${k===tab?"on":""}" data-tab="${k}">${l}</button>`).join("")}
+let pop=false;const TABS=["today","workouts","recipes"];
+function moveNav(){const n=$("nav");if(!n.firstChild)n.innerHTML='<span class="pill"></span>'+[["today","Today"],["workouts","Workouts"],["recipes","Recipes"]].map(([k,l])=>`<button data-tab="${k}">${l}</button>`).join("");
+let on;n.querySelectorAll("button").forEach(b=>{b.classList.toggle("on",b.dataset.tab===tab);if(b.dataset.tab===tab)on=b});
+const p=n.querySelector(".pill");p.style.width=on.offsetWidth+"px";p.style.transform=`translateX(${on.offsetLeft}px)`;if(!n.classList.contains("ready"))requestAnimationFrame(()=>n.classList.add("ready"))}
+function render(dir){const a=$("app");a.innerHTML=(warn?`<div class="glass">${warn}</div>`:"")+{today,workouts,recipes}[tab]();pop=false;
+if(dir){a.classList.remove("in-l","in-r");void a.offsetWidth;a.classList.add(dir)}moveNav()}
+addEventListener("resize",moveNav);
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
 if(d.bump){const cur=lifts[d.name]?lifts[d.name].kg:0;return setLift(d.name,cur+ +d.bump)}
 if(b.id==="restore")return $("file").click();
 if(b.id==="backup"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(lifts)],{type:"application/json"}));a.download="rally-backup.json";a.click();return}
-if(d.tab){tab=d.tab;open=null}else if(d.go){tab="workouts";day=d.go}else if(d.day)day=d.day;else if(d.filter)filter=d.filter;else if(d.recipe){tab="recipes";open=d.recipe}else if("back"in d)open=null;else return;
-render();if(!d.day&&!d.filter)scrollTo(0,0)});
+const from=TABS.indexOf(tab);let dir="";
+if(d.tab){if(d.tab===tab&&!open)return;tab=d.tab;open=null}else if(d.go){tab="workouts";day=d.go;pop=true}else if(d.day){if(d.day===day)return;day=d.day;pop=true}else if(d.filter){if(d.filter===filter)return;filter=d.filter;pop=true}else if(d.recipe){tab="recipes";open=d.recipe;dir="in-l"}else if("back"in d){open=null;dir="in-r"}else return;
+const to=TABS.indexOf(tab);if(to!==from)dir=to>from?"in-l":"in-r";
+render(dir);if(!d.day&&!d.filter)scrollTo(0,0)});
 document.addEventListener("change",async e=>{const t=e.target;
 if(t.dataset.name)return setLift(t.dataset.name,t.value);
 if(t.id==="file"&&t.files[0]){try{const j=JSON.parse(await t.files[0].text());const ok=Object.fromEntries(Object.entries(j).filter(([k,l])=>Object.values(PLAN).flat().some(p=>p[0]===k)&&l&&typeof l.kg==="number"&&typeof l.at==="number"));if(!Object.keys(ok).length)throw 0;lifts={...lifts,...ok};store();render();alert("Backup restored.")}catch(err){alert("That file isn't a RALLY backup.")}}});
